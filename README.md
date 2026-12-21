@@ -6,8 +6,9 @@ Designed to stay fast and frugal with CPU and RAM—using a direct `QPainter` te
 
 ---
 
-## Features (v0.1.0)
+## Features (v0.1.1)
 
+- **System-Aware Light & Dark Themes**: Automatically matches your OS Light/Dark color scheme and updates live when the system theme changes (with manual Light/Dark/Auto switching in `View → Theme`), paired with crisp MobaXterm-inspired toolbar and session icons.
 - **Saved Sessions Sidebar**: Organize SSH connections into nested folders, filter instantaneously by name/host/username/folder, and connect, edit, duplicate, or delete from a context menu.
 - **Tabbed SSH Workspace**: Open multiple concurrent SSH sessions in closable tabs alongside a persistent Home tab, with live connection state indicators and one-click reconnect.
 - **Quick Connect**: Connect to any SSH server immediately with an option to save the session for later reuse.

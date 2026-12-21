@@ -58,7 +58,7 @@ class HostKeyDialog(QDialog):
 
         info_label = QLabel(details, self)
         info_label.setStyleSheet(
-            "background-color: #0d1117; border: 1px solid #30363d; "
+            "border: 1px solid palette(mid); "
             "border-radius: 4px; padding: 8px; font-family: monospace;"
         )
         info_label.setTextInteractionFlags(info_label.textInteractionFlags())

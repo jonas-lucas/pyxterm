@@ -10,10 +10,19 @@ from pyxterm.core.known_hosts import HostKeyCheckResult, HostKeyStatus, KnownHos
 from pyxterm.core.session import AuthMethod, SessionConfig, SessionStore
 from pyxterm.core.ssh_client import HostKeyDecision, SSHCallbacks
 from pyxterm.gui.host_key_dialog import HostKeyDialog
+from pyxterm.gui.icons import (
+    app_logo_icon,
+    exit_icon,
+    home_icon,
+    quick_connect_icon,
+    session_icon,
+    ssh_tab_icon,
+)
 from pyxterm.gui.main_window import MainWindow
 from pyxterm.gui.password_dialog import SecretPromptDialog
 from pyxterm.gui.session_dialog import SessionDialog
 from pyxterm.gui.terminal_widget import TerminalWidget
+from pyxterm.gui.theme import ThemeMode, resolve_palette
 
 
 class FakeSSHConnection:
@@ -111,9 +120,23 @@ def test_session_dialog_populates_and_validates(qtbot) -> None:
 
 def test_terminal_widget_ssh_flow_input_copy_paste_and_close(
     qtbot,
+    monkeypatch,
     tmp_session_store: SessionStore,
     tmp_known_hosts: KnownHostsManager,
 ) -> None:
+    class _FakeClipboard:
+        def __init__(self) -> None:
+            self._text = ""
+
+        def setText(self, value: str) -> None:
+            self._text = value
+
+        def text(self) -> str:
+            return self._text
+
+    fake_clipboard = _FakeClipboard()
+    monkeypatch.setattr(QGuiApplication, "clipboard", staticmethod(lambda: fake_clipboard))
+
     created_conns: list[FakeSSHConnection] = []
 
     def factory(
@@ -157,9 +180,7 @@ def test_terminal_widget_ssh_flow_input_copy_paste_and_close(
     assert len(conn.sent) >= 3
 
     # Clipboard paste forwards bytes to SSH connection.
-    clipboard = QGuiApplication.clipboard()
-    assert clipboard is not None
-    clipboard.setText("echo hi\n")
+    fake_clipboard.setText("echo hi\n")
     term.canvas.paste_clipboard()
     assert b"echo hi\r" in conn.sent
 
@@ -167,7 +188,7 @@ def test_terminal_widget_ssh_flow_input_copy_paste_and_close(
     term.canvas._sel_start = (1, 0)
     term.canvas._sel_end = (1, 9)
     assert term.canvas.copy_selection() is True
-    assert "connected" in clipboard.text()
+    assert "connected" in fake_clipboard.text()
 
     # Exercise QPainter rendering across styled ANSI cells, selection, and cursor.
     term.emulator.feed(
@@ -271,3 +292,66 @@ def test_terminal_and_ui_zoom_controls(
     assert term.font_size == 10
 
     window.close_current_tab()
+
+
+def test_auto_system_theme_switching_and_icons(
+    qtbot,
+    monkeypatch,
+    tmp_session_store: SessionStore,
+    tmp_known_hosts: KnownHostsManager,
+) -> None:
+    tmp_session_store.add(
+        SessionConfig(name="Alpha Box", host="10.0.0.1", username="root")
+    )
+    tmp_session_store.add(
+        SessionConfig(name="Beta Box", host="10.0.0.2", username="ubuntu")
+    )
+
+    assert resolve_palette(ThemeMode.LIGHT).dark is False
+    assert resolve_palette(ThemeMode.DARK).dark is True
+    assert resolve_palette(ThemeMode.SYSTEM, system_is_dark=False).dark is False
+    assert resolve_palette(ThemeMode.SYSTEM, system_is_dark=True).dark is True
+
+    fake_dark = [False]
+    monkeypatch.setattr("pyxterm.gui.theme.detect_system_dark_mode", lambda: fake_dark[0])
+
+    window = MainWindow(
+        session_store=tmp_session_store,
+        known_hosts=tmp_known_hosts,
+    )
+    qtbot.addWidget(window)
+    window.show()
+
+    # Starts in SYSTEM mode matching simulated light OS
+    assert window.theme_mode == ThemeMode.SYSTEM
+    assert window.is_dark_theme is False
+    assert "Auto (Light)" in window._status_theme.text()
+
+    # Simulates OS switching to dark mode dynamically
+    fake_dark[0] = True
+    window._on_system_color_scheme_changed(Qt.ColorScheme.Dark)
+    assert window.is_dark_theme is True
+    assert "Auto (Dark)" in window._status_theme.text()
+
+    # Manual cycling: System -> Light -> Dark -> System
+    assert window.cycle_theme_mode() == ThemeMode.LIGHT
+    assert window.is_dark_theme is False
+    assert window.cycle_theme_mode() == ThemeMode.DARK
+    assert window.is_dark_theme is True
+    assert window.cycle_theme_mode() == ThemeMode.SYSTEM
+
+    # Welcome tab search filters recent sessions
+    assert window.welcome_tab.recent_list.count() == 2
+    window.welcome_tab.search_edit.setText("beta")
+    assert window.welcome_tab.recent_list.count() == 1
+
+    # Verify MobaXterm-style icons render non-null pixmaps
+    for icon in (
+        app_logo_icon(32, dark=True),
+        session_icon(24, dark=False),
+        quick_connect_icon(24, dark=True),
+        home_icon(16, dark=False),
+        ssh_tab_icon("connected", 16, dark=True),
+        exit_icon(24, dark=False),
+    ):
+        assert not icon.pixmap(16, 16).isNull()

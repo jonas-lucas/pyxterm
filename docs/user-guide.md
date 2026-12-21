@@ -59,6 +59,12 @@ If a previously trusted server presents a different key, PyXTerm warns you with 
 
 ---
 
+## Appearance & Theme
+
+By default, PyXTerm uses **System (Auto)** theme mode, automatically matching your operating system's Light or Dark mode and updating immediately if you change your OS theme. You can also switch manually via **View → Theme** (`System (Auto)`, `Light`, or `Dark`) or using the **Theme** button on the toolbar.
+
+---
+
 ## Configuration File Locations
 
 PyXTerm stores `sessions.json` and `known_hosts` in your platform's user configuration directory:
