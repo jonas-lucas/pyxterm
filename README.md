@@ -1,5 +1,7 @@
 # PyXTerm
 
+[![CI](https://github.com/jonas-lucas/pyxterm/actions/workflows/ci.yml/badge.svg)](https://github.com/jonas-lucas/pyxterm/actions/workflows/ci.yml)
+
 A lightweight, MobaXterm-inspired **SSH Terminal and Session Manager** built in Python with **PySide6**, **Paramiko**, and **pyte**.
 
 Designed to stay fast and frugal with CPU and RAM—using a direct `QPainter` terminal canvas instead of a heavy embedded browser engine—while providing clean session organization, real `xterm-256color` emulation, and explicit SSH host key verification.
@@ -94,6 +96,7 @@ pyxterm/
 - [User Guide](docs/user-guide.md) — Managing sessions, authentication, host key verification, and keyboard shortcuts.
 - [Architecture](docs/architecture.md) — Threading model, terminal rendering pipeline, and low-resource design decisions.
 - [Development Guide](docs/development.md) — Contributing, test architecture, and extension roadmap.
+- [CI/CD Pipeline](docs/ci-cd.md) — GitHub Actions automated testing and release packaging.
 
 ---
 

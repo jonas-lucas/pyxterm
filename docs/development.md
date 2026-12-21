@@ -63,3 +63,5 @@ Future protocol or productivity modules (such as SFTP, Local Shell, or Port Forw
 1. Implement transport/session logic under `src/pyxterm/core/`.
 2. Add a session type discriminator to `SessionConfig` while keeping backward compatibility in `SessionConfig.from_dict()`.
 3. Mount a dedicated tab widget inside `MainWindow.tabs` and cover both core and GUI flows with offline `pytest` + `pytest-qt` tests.
+
+For details on automated GitHub Actions verification and release builds, see [CI/CD Pipeline](ci-cd.md).
