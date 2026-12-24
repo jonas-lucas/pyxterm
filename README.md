@@ -1,10 +1,10 @@
 # PyXTerm
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![License](https://img.shields.io/github/license/jonas-lucas/pcapforge)](https://github.com/jonas-lucas/pcapforge/blob/main/LICENSE)
+[![License](https://img.shields.io/github/license/jonas-lucas/pyxterm)](https://github.com/jonas-lucas/pyxterm/blob/main/LICENSE)
 [![CI](https://github.com/jonas-lucas/pyxterm/actions/workflows/ci.yml/badge.svg)](https://github.com/jonas-lucas/pyxterm/actions/workflows/ci.yml)
-![Repo Size](https://img.shields.io/github/repo-size/jonas-lucas/pcapforge)
-![Last Commit](https://img.shields.io/github/last-commit/jonas-lucas/pcapforge)
+![Repo Size](https://img.shields.io/github/repo-size/jonas-lucas/pyxterm)
+![Last Commit](https://img.shields.io/github/last-commit/jonas-lucas/pyxterm)
 
 A lightweight, MobaXterm-inspired **SSH Terminal and Session Manager** built in Python with **PySide6**, **Paramiko**, and **pyte**.
 
