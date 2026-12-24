@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 
 from pyxterm import __app_name__, __version__
 from pyxterm.core.known_hosts import KnownHostsManager
-from pyxterm.core.session import SessionConfig, SessionStorageError, SessionStore
+from pyxterm.core.session import SessionConfig, SessionProtocol, SessionStorageError, SessionStore
 
 from .icons import (
     app_logo_icon,
@@ -39,6 +39,7 @@ from .session_dialog import SessionDialog
 from .session_sidebar import SessionSidebar
 from .terminal_widget import ConnectionFactory, TerminalWidget
 from .theme import ThemeMode, ThemePalette, build_stylesheet, resolve_palette
+from .vnc_widget import VNCWidget
 from .welcome_tab import WelcomeTab
 
 
@@ -382,7 +383,36 @@ class MainWindow(QMainWindow):
                 self._refresh_session_views()
             except (SessionStorageError, ValueError) as exc:
                 QMessageBox.warning(self, "Save Error", str(exc))
-        self.open_ssh_tab(session)
+        if session.protocol == SessionProtocol.VNC:
+            self.open_vnc_tab(session)
+        else:
+            self.open_ssh_tab(session)
+
+    def open_vnc_tab(self, session: SessionConfig) -> VNCWidget:
+        """Create a ``VNCWidget`` tab, connect VNC, and focus it."""
+        viewer = VNCWidget(session=session, parent=self.tabs)
+        idx = self.tabs.addTab(
+            viewer,
+            ssh_tab_icon("connecting", 16, dark=self._active_palette.dark),
+            session.name,
+        )
+        self.tabs.setTabToolTip(idx, session.display_target)
+        self.tabs.setCurrentIndex(idx)
+
+        viewer.state_changed.connect(lambda _s, w=viewer: self._on_vnc_state_changed(w))
+        viewer.title_changed.connect(lambda title, w=viewer: self._on_vnc_title_changed(w, title))
+        viewer.start()
+        self._update_active_tab_status()
+        return viewer
+
+    def _on_vnc_state_changed(self, widget: VNCWidget) -> None:
+        if self.tabs.currentWidget() is widget:
+            self._update_active_tab_status()
+
+    def _on_vnc_title_changed(self, widget: VNCWidget, title: str) -> None:
+        idx = self.tabs.indexOf(widget)
+        if idx >= 0:
+            self.tabs.setTabText(idx, title)
 
     def edit_saved_session(self, session_id: str) -> None:
         """Edit an existing saved session."""
@@ -442,7 +472,36 @@ class MainWindow(QMainWindow):
             self.session_store.touch_last_connected(session_id)
         except SessionStorageError:
             pass
-        self.open_ssh_tab(session)
+        if session.protocol == SessionProtocol.VNC:
+            self.open_vnc_tab(session)
+        else:
+            self.open_ssh_tab(session)
+
+    def open_vnc_tab(self, session: SessionConfig) -> VNCWidget:
+        """Create a ``VNCWidget`` tab, connect VNC, and focus it."""
+        viewer = VNCWidget(session=session, parent=self.tabs)
+        idx = self.tabs.addTab(
+            viewer,
+            ssh_tab_icon("connecting", 16, dark=self._active_palette.dark),
+            session.name,
+        )
+        self.tabs.setTabToolTip(idx, session.display_target)
+        self.tabs.setCurrentIndex(idx)
+
+        viewer.state_changed.connect(lambda _s, w=viewer: self._on_vnc_state_changed(w))
+        viewer.title_changed.connect(lambda title, w=viewer: self._on_vnc_title_changed(w, title))
+        viewer.start()
+        self._update_active_tab_status()
+        return viewer
+
+    def _on_vnc_state_changed(self, widget: VNCWidget) -> None:
+        if self.tabs.currentWidget() is widget:
+            self._update_active_tab_status()
+
+    def _on_vnc_title_changed(self, widget: VNCWidget, title: str) -> None:
+        idx = self.tabs.indexOf(widget)
+        if idx >= 0:
+            self.tabs.setTabText(idx, title)
 
     def open_ssh_tab(self, session: SessionConfig) -> TerminalWidget:
         """Create a ``TerminalWidget`` tab, connect SSH, and focus it."""
@@ -478,23 +537,27 @@ class MainWindow(QMainWindow):
         if index <= 0:
             return
         widget = self.tabs.widget(index)
-        if isinstance(widget, TerminalWidget):
+        if isinstance(widget, (TerminalWidget, VNCWidget)):
             widget.close_session()
             widget.deleteLater()
         self.tabs.removeTab(index)
         self._update_active_tab_status()
 
     def reconnect_current_tab(self) -> None:
-        """Reconnect the currently selected terminal tab."""
+        """Reconnect the currently selected terminal or VNC tab."""
         widget = self.tabs.currentWidget()
         if isinstance(widget, TerminalWidget):
             widget.connect_ssh()
+        elif isinstance(widget, VNCWidget):
+            widget.reconnect()
 
     def disconnect_current_tab(self) -> None:
-        """Disconnect the currently selected terminal tab."""
+        """Disconnect the currently selected terminal or VNC tab."""
         widget = self.tabs.currentWidget()
         if isinstance(widget, TerminalWidget):
             widget.disconnect_ssh()
+        elif isinstance(widget, VNCWidget):
+            widget.disconnect_session()
 
     @property
     def ui_zoom_percent(self) -> int:
@@ -573,6 +636,16 @@ class MainWindow(QMainWindow):
             self.term_zoom_in_action.setEnabled(True)
             self.term_zoom_out_action.setEnabled(True)
             self.term_zoom_reset_action.setEnabled(True)
+        elif isinstance(widget, VNCWidget):
+            self._status_target.setText(widget.session.display_target)
+            self._status_state.setText(widget.state)
+            self._status_grid.setText("VNC")
+            self.reconnect_action.setEnabled(True)
+            self.disconnect_action.setEnabled(widget.state.startswith("Connected"))
+            self.close_tab_action.setEnabled(True)
+            self.term_zoom_in_action.setEnabled(False)
+            self.term_zoom_out_action.setEnabled(False)
+            self.term_zoom_reset_action.setEnabled(False)
         else:
             self._status_target.setText("Ready")
             self._status_state.setText("Home")
@@ -595,6 +668,6 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event: QCloseEvent) -> None:
         for idx in range(self.tabs.count() - 1, 0, -1):
             widget = self.tabs.widget(idx)
-            if isinstance(widget, TerminalWidget):
+            if isinstance(widget, (TerminalWidget, VNCWidget)):
                 widget.close_session()
         super().closeEvent(event)

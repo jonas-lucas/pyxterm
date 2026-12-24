@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from pyxterm.core.session import AuthMethod, SessionConfig
+from pyxterm.core.session import AuthMethod, SessionConfig, SessionProtocol
 
 
 class SessionDialog(QDialog):
@@ -39,11 +39,11 @@ class SessionDialog(QDialog):
         self._result_session: SessionConfig | None = None
 
         if quick_connect:
-            self.setWindowTitle("Quick Connect SSH")
+            self.setWindowTitle("Quick Connect")
         elif session is not None:
-            self.setWindowTitle(f"Edit SSH Session — {session.name}")
+            self.setWindowTitle(f"Edit Session — {session.name}")
         else:
-            self.setWindowTitle("New SSH Session")
+            self.setWindowTitle("New Session")
 
         self.setModal(True)
         self.setMinimumWidth(440)
@@ -55,6 +55,12 @@ class SessionDialog(QDialog):
         self.name_edit = QLineEdit(self)
         self.name_edit.setPlaceholderText("e.g. Production Web 01")
         form.addRow("Session Name:", self.name_edit)
+
+        self.protocol_combo = QComboBox(self)
+        self.protocol_combo.addItem("SSH", SessionProtocol.SSH)
+        self.protocol_combo.addItem("VNC", SessionProtocol.VNC)
+        self.protocol_combo.currentIndexChanged.connect(self._on_protocol_changed)
+        form.addRow("Protocol:", self.protocol_combo)
 
         self.folder_combo = QComboBox(self)
         self.folder_combo.setEditable(True)
@@ -146,6 +152,9 @@ class SessionDialog(QDialog):
 
     def _populate(self, session: SessionConfig) -> None:
         self.name_edit.setText(session.name)
+        proto_idx = self.protocol_combo.findData(session.protocol)
+        if proto_idx >= 0:
+            self.protocol_combo.setCurrentIndex(proto_idx)
         self.folder_combo.setCurrentText(session.folder)
         self.host_edit.setText(session.host)
         self.port_spin.setValue(session.port)
@@ -158,10 +167,24 @@ class SessionDialog(QDialog):
         self.font_size_spin.setValue(session.font_size)
         self.scrollback_spin.setValue(session.scrollback_lines)
 
+    def _on_protocol_changed(self) -> None:
+        is_vnc = self.protocol_combo.currentData() == SessionProtocol.VNC
+        if is_vnc and self.port_spin.value() == 22:
+            self.port_spin.setValue(5900)
+        elif not is_vnc and self.port_spin.value() == 5900:
+            self.port_spin.setValue(22)
+        self._update_key_field_state()
+
     def _update_key_field_state(self) -> None:
-        is_key = self.auth_combo.currentData() == AuthMethod.KEY
+        is_ssh = self.protocol_combo.currentData() == SessionProtocol.SSH
+        is_key = is_ssh and self.auth_combo.currentData() == AuthMethod.KEY
+        self.username_edit.setEnabled(is_ssh)
+        self.auth_combo.setEnabled(is_ssh)
         self.key_path_edit.setEnabled(is_key)
         self.browse_key_btn.setEnabled(is_key)
+        self.keepalive_spin.setEnabled(is_ssh)
+        self.font_size_spin.setEnabled(is_ssh)
+        self.scrollback_spin.setEnabled(is_ssh)
 
     def _browse_key(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -174,9 +197,13 @@ class SessionDialog(QDialog):
             self.key_path_edit.setText(path)
 
     def _on_accept(self) -> None:
+        protocol = self.protocol_combo.currentData()
         name = self.name_edit.text().strip()
         if self._quick_connect and not name and self.host_edit.text().strip():
-            name = f"{self.username_edit.text().strip()}@{self.host_edit.text().strip()}"
+            if protocol == SessionProtocol.VNC:
+                name = f"vnc://{self.host_edit.text().strip()}"
+            else:
+                name = f"{self.username_edit.text().strip()}@{self.host_edit.text().strip()}"
 
         kwargs: dict[str, object] = {}
         if self._original_id is not None:
@@ -186,6 +213,7 @@ class SessionDialog(QDialog):
 
         candidate = SessionConfig(
             name=name,
+            protocol=protocol,
             host=self.host_edit.text(),
             port=self.port_spin.value(),
             username=self.username_edit.text(),

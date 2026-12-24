@@ -2,7 +2,14 @@
 
 from .known_hosts import HostKeyCheckResult, HostKeyStatus, KnownHostsManager
 from .ppk import is_ppk_content, load_ppk_private_key
-from .session import AuthMethod, SessionConfig, SessionStorageError, SessionStore, get_default_data_dir
+from .session import (
+    AuthMethod,
+    SessionConfig,
+    SessionProtocol,
+    SessionStorageError,
+    SessionStore,
+    get_default_data_dir,
+)
 from .ssh_client import (
     AuthenticationError,
     HostKeyDecision,
@@ -11,6 +18,12 @@ from .ssh_client import (
     SSHConnection,
     SSHConnectionError,
     load_private_key,
+)
+from .vnc_client import (
+    VNCAuthenticationError,
+    VNCCallbacks,
+    VNCConnection,
+    VNCConnectionError,
 )
 
 __all__ = [
@@ -25,8 +38,13 @@ __all__ = [
     "SSHConnection",
     "SSHConnectionError",
     "SessionConfig",
+    "SessionProtocol",
     "SessionStorageError",
     "SessionStore",
+    "VNCAuthenticationError",
+    "VNCCallbacks",
+    "VNCConnection",
+    "VNCConnectionError",
     "get_default_data_dir",
     "is_ppk_content",
     "load_ppk_private_key",

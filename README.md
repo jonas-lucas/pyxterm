@@ -8,7 +8,9 @@ Designed to stay fast and frugal with CPU and RAM—using a direct `QPainter` te
 
 ---
 
-## Features (v0.1.1)
+## Features (v0.2.0)
+
+- **SSH & VNC Protocol Support**: Connect to SSH terminals (`TerminalWidget`) and VNC remote desktops (`VNCWidget`, RFB 3.3/3.8 with None and VNC-DES authentication) from a unified session manager. Note: standard RFB/VNC traffic is unencrypted; tunnel VNC over SSH when connecting across untrusted networks.
 
 - **System-Aware Light & Dark Themes**: Automatically matches your OS Light/Dark color scheme and updates live when the system theme changes (with manual Light/Dark/Auto switching in `View → Theme`), paired with crisp MobaXterm-inspired toolbar and session icons.
 - **Saved Sessions Sidebar**: Organize SSH connections into nested folders, filter instantaneously by name/host/username/folder, and connect, edit, duplicate, or delete from a context menu.

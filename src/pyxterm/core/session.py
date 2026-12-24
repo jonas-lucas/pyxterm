@@ -22,6 +22,13 @@ class AuthMethod(str, Enum):
     AGENT = "agent"
 
 
+class SessionProtocol(str, Enum):
+    """Supported remote session protocols."""
+
+    SSH = "ssh"
+    VNC = "vnc"
+
+
 class SessionStorageError(Exception):
     """Raised when session storage cannot be read or written safely."""
 
@@ -41,7 +48,7 @@ def get_default_data_dir() -> Path:
 
 @dataclass(slots=True)
 class SessionConfig:
-    """Configuration for a saved SSH session.
+    """Configuration for a saved SSH or VNC session.
 
     Passwords and private key passphrases are intentionally excluded from
     persistence and requested interactively at connection time.
@@ -49,8 +56,9 @@ class SessionConfig:
 
     name: str
     host: str
-    username: str
+    username: str = ""
     port: int = 22
+    protocol: SessionProtocol = SessionProtocol.SSH
     folder: str = ""
     auth_method: AuthMethod = AuthMethod.PASSWORD
     key_path: str = ""
@@ -61,6 +69,8 @@ class SessionConfig:
     last_connected_at: str | None = None
 
     def __post_init__(self) -> None:
+        if isinstance(self.protocol, str):
+            self.protocol = SessionProtocol(self.protocol)
         if isinstance(self.auth_method, str):
             self.auth_method = AuthMethod(self.auth_method)
         self.name = self.name.strip()
@@ -71,7 +81,9 @@ class SessionConfig:
 
     @property
     def display_target(self) -> str:
-        """Return a compact ``user@host:port`` summary string."""
+        """Return a compact ``user@host:port`` or ``vnc://host:port`` summary string."""
+        if self.protocol == SessionProtocol.VNC:
+            return f"vnc://{self.host}:{self.port}"
         return f"{self.username}@{self.host}:{self.port}"
 
     def validate(self) -> None:
@@ -80,8 +92,9 @@ class SessionConfig:
             raise ValueError("Session name cannot be empty.")
         if not self.host or any(ch.isspace() for ch in self.host):
             raise ValueError("Host must be a valid hostname or IP address without spaces.")
-        if not self.username or any(ch.isspace() for ch in self.username):
-            raise ValueError("Username cannot be empty or contain spaces.")
+        if self.protocol == SessionProtocol.SSH:
+            if not self.username or any(ch.isspace() for ch in self.username):
+                raise ValueError("Username cannot be empty or contain spaces.")
         if not (1 <= int(self.port) <= 65535):
             raise ValueError("Port must be between 1 and 65535.")
         if self.keepalive_interval < 0:
@@ -90,7 +103,11 @@ class SessionConfig:
             raise ValueError("Font size must be between 6 and 32.")
         if not (100 <= self.scrollback_lines <= 50000):
             raise ValueError("Scrollback lines must be between 100 and 50000.")
-        if self.auth_method == AuthMethod.KEY and not self.key_path:
+        if (
+            self.protocol == SessionProtocol.SSH
+            and self.auth_method == AuthMethod.KEY
+            and not self.key_path
+        ):
             raise ValueError("Private key path is required when using key authentication.")
 
     def to_dict(self) -> dict[str, Any]:
@@ -98,6 +115,7 @@ class SessionConfig:
         return {
             "id": self.id,
             "name": self.name,
+            "protocol": self.protocol.value,
             "host": self.host,
             "port": self.port,
             "username": self.username,
@@ -113,18 +131,26 @@ class SessionConfig:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> SessionConfig:
         """Create a ``SessionConfig`` from a dictionary, ignoring unknown keys."""
+        proto_raw = data.get("protocol", SessionProtocol.SSH.value)
+        try:
+            protocol = SessionProtocol(proto_raw)
+        except ValueError as exc:
+            raise ValueError(f"Unsupported protocol: {proto_raw!r}") from exc
+
         auth_raw = data.get("auth_method", AuthMethod.PASSWORD.value)
         try:
             auth_method = AuthMethod(auth_raw)
         except ValueError as exc:
             raise ValueError(f"Unsupported auth method: {auth_raw!r}") from exc
 
+        default_port = 5900 if protocol == SessionProtocol.VNC else 22
         return cls(
             id=str(data.get("id") or uuid.uuid4().hex[:12]),
             name=str(data["name"]),
+            protocol=protocol,
             host=str(data["host"]),
-            port=int(data.get("port", 22)),
-            username=str(data["username"]),
+            port=int(data.get("port", default_port)),
+            username=str(data.get("username", "")),
             folder=str(data.get("folder", "")),
             auth_method=auth_method,
             key_path=str(data.get("key_path", "")),
